@@ -52,32 +52,34 @@ def radial_power(channel):
     frequency = np.sqrt(fx ** 2 + fy ** 2)   # cycles/pixel
     rings = np.linspace(0, 0.5, 51)
     mean_power = [power[(frequency >= r) & (frequency < r + 0.01)].mean() for r in rings[:-1]]
-    return rings[:-1], mean_power
+    return rings[:-1], np.array(mean_power)
 
 
 def noise(data, channel):
-    """Noise inside the nucleus (histogram, impulses, SNR) and spectrum."""
+    """Noise level (flat tail of the spectrum), noise histogram, impulses, SNR."""
     fig, axes = plt.subplots(1, 2, figsize=(12, 4))
     stds, impulses, snrs = [], [], []
     for d in data:
         c, m = d["channels"][channel], d["mask"]
-        inside = morphology.erosion(m, morphology.disk(5))   # away from the blurred edge
-        values = c[inside] - np.round(c[inside].mean() * 255) / 255   # pixels are k/255
-        stds.append(values.std())
-        impulses.append(np.mean(np.abs(c - filters.median(c)) > 5 * stds[-1]))
+        # white noise has a flat spectrum: its level is the power of the high frequencies
+        frequencies, power = radial_power(c)
+        stds.append(np.sqrt(np.mean(power[frequencies > 0.35]) / c.size))
+        impulses.append(np.mean(np.abs(c - filters.median(c)) > 0.2))   # isolated pixels, > 50 grey levels off
         snrs.append((c[m].mean() - c[~m].mean()) / stds[-1])
 
-        axes[0].hist(values, np.arange(-30.5, 31) / 255, histtype="step", label=d["name"])
-        axes[1].semilogy(*radial_power(c))
-    axes[0].set(title="Inside the nucleus: bell = Gaussian noise", xlabel="value - mean")
+        residual = c - filters.gaussian(c, sigma=1)   # image - smoothed image = noise only
+        axes[0].hist(residual.ravel(), np.linspace(-0.05, 0.05, 101), histtype="step", label=d["name"])
+        axes[1].semilogy(frequencies, power)
+    axes[0].set(title="Noise (image - smoothed image): bell = Gaussian", xlabel="value")
     axes[0].legend(fontsize=5)
     axes[1].axvline(1 / 8, color="red", ls="--", label="JPG 8x8 blocks")
-    axes[1].set(title="Spectrum: flat tail = white noise", xlabel="frequency (cycles/pixel)")
+    axes[1].axvspan(0.35, 0.5, color="grey", alpha=0.2, label="flat tail = noise level")
+    axes[1].set(title="Spectrum", xlabel="frequency (cycles/pixel)")
     axes[1].legend(fontsize=7)
     fig.suptitle("2. Noise")
     utils.save_figure(fig, FOLDER, "2_noise")
 
-    print(f"2. Noise std = {np.mean(stds):.3f} (upper bound: includes chromatin texture)")
+    print(f"2. Noise std = {np.mean(stds):.3f} (from the flat tail of the spectrum)")
     print(f"   impulse pixels = {100 * np.mean(impulses):.2f} %")
     print(f"   SNR = {np.mean(snrs):.0f}")
     if np.mean(impulses) < 0.001:
