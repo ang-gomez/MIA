@@ -1,8 +1,14 @@
 """
 main.py - Full pipeline (run after fft.py). All the figures go to figures/.
-    1. Load              4. Clean-up                      7. What each step brings
-    2. Channels          5. Score every recipe            8. Noise: does filtering help?
-    3. Threshold         6. Best on development -> test   9. Manual mask variability
+    1. Load
+    2. Channels          
+    3. Threshold 
+    4. Clean-up
+    5. Score every recipe 
+    6. Best on development -> test                                     
+    7. What each step brings          
+    8. Noise: does filtering help?  
+    9. Manual mask variability
 """
 import itertools
 
@@ -11,12 +17,13 @@ import numpy as np
 import config
 import utils
 
+# setup
 F = config.FIGURES_FOLDER
 data = utils.load_data()
 development = [d for d in data if d["group"] == "development"]
 test = [d for d in data if d["group"] == "test"]
 
-# 1-2. Images, manual masks and channels
+# 1-2. images, manual masks and channels
 for d in data:
     d["channels"] = utils.extract_channels(d["image"])
     fig = utils.figure_row([d["image"], d["mask"]], ["image", "manual mask"], d["name"], d["mask"])
@@ -25,9 +32,11 @@ for d in data:
     utils.save_figure(fig, F / "step2_channels", d["name"])
 
 # 3-4. Every recipe = (channel, sigma, threshold method, opening radius)
+#list of 270 combinations
 recipes = list(itertools.product(config.CHANNELS, config.SIGMAS,
                                  config.THRESHOLD_METHODS, config.OPENING_RADII))
-for d in data:
+#segment each development image with each recipe
+for d in development:
     d["thresholded"], d["result"] = {}, {}
     for channel, sigma, method, radius in recipes:
         if (channel, sigma, method) not in d["thresholded"]:
@@ -39,9 +48,9 @@ for d in data:
     stages = utils.clean_up(d["thresholded"]["hematoxylin", 0, "otsu"], 2)
     fig = utils.figure_row(list(stages.values()), list(stages), "hematoxylin | 0 | otsu | 2", d["mask"])
     utils.save_figure(fig, F / "step4_cleanup", d["name"])
-print(f"{len(data)} images, {len(recipes)} recipes")
+print(f"{len(development)} development images, {len(recipes)} recipes")
 
-# 5. Mean Dice of every recipe on the development images
+# 5. mean Dice of every recipe on the development images
 mean_dice = {}
 for recipe in recipes:
     mean_dice[recipe] = np.mean([utils.dice(d["result"][recipe], d["mask"]) for d in development])
@@ -49,9 +58,13 @@ ranking = sorted(recipes, key=lambda r: mean_dice[r], reverse=True)
 close = [r for r in recipes if mean_dice[r] >= mean_dice[ranking[0]] - 0.01]
 print(f"{len(close)} recipes are within 0.01 Dice of the best (development)")
 
-# 6. Best recipe (chosen on development only), result on every image
+# 6. best recipe (development only), result on every image
 best = ranking[0]
+channel, sigma, method, radius = best
 print("Best recipe:", utils.recipe_name(best))
+#test images: segmented only now, only with the chosen recipe
+for d in test:
+    d["result"] = {best: utils.segment(d["channels"], best)}
 for d in data:
     m = utils.metrics(d["result"][best], d["mask"])
     d["dice"] = m["dice"]
@@ -72,7 +85,6 @@ for group in [development, test]:
           f"worst = {min(group, key=lambda d: d['dice'])['name']}")
 
 # 7. The best recipe without the filter, then adding the clean-up steps one by one
-channel, sigma, method, radius = best
 names = ["no Gaussian filter", "Otsu threshold", "opening by reconstruction",
          "threshold only", "+ opening", "+ fill holes", "+ main object (chosen)"]
 scores = {name: [] for name in names}
@@ -108,7 +120,7 @@ fig = utils.figure_row(examples, [f"noise {l}" for l in config.NOISE_LEVELS], te
                        test[0]["mask"], predictions)
 utils.save_figure(fig, F / "step8_noise", "examples")
 
-# 9. Manual mask grown (+) or shrunk (-), as if another person had traced it
+# 9. Manual mask grown or shrunk, as if another person had traced it
 curves = {"automatic vs changed mask": [], "original vs changed mask": []}
 for px in config.GT_CHANGES_PX:
     changed = [utils.change_mask(d["mask"], px) for d in test]

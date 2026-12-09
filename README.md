@@ -33,9 +33,9 @@ All the figures are saved in `figures/`, one folder per step.
 1. Colour image to one grey channel (5 tested)
 2. Gaussian filter (sigma 0, 1 or 2)
 3. Threshold: Otsu, multi-Otsu or k-means
-4. Clean-up: opening, fill holes, keep the main object
+4. Clean-up: opening (radius 1 to 6), fill holes, keep the main object
 
-We test every combination (135) and choose the best one on the development images (Dice). Then we evaluate it on the test images (Dice, IoU, HD95, best and worst case), check what each step brings, and test the sensitivity to noise and to the manual mask.
+We test every combination (270) on the development images and choose the best one (Dice). Only this recipe is then applied to the test images (Dice, IoU, HD95, best and worst case). We also check what each step brings, and test the sensitivity to noise and to the manual mask.
 
 ## Use of AI
 

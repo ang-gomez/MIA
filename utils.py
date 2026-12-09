@@ -12,7 +12,7 @@ from sklearn.cluster import KMeans
 import config
 
 
-# ---------------------------------------------------------------- Files
+# Files
 def load_data(group=None):
     """Images + manual masks (all, or one group)."""
     data = []
@@ -34,7 +34,7 @@ def save_figure(fig, folder, name):
     plt.close(fig)
 
 
-# ---------------------------------------------------------------- Segmentation
+# Segmentation
 def extract_channels(image):
     """Grey images 0-1 where the nucleus is bright."""
     channels = {
@@ -95,7 +95,7 @@ def recipe_name(recipe):
     return " | ".join(str(part) for part in recipe)
 
 
-# ---------------------------------------------------------------- Metrics
+# Metrics
 def dice(a, b):
     return 2 * np.sum(a & b) / (a.sum() + b.sum())
 
@@ -115,7 +115,7 @@ def metrics(prediction, reference):
             "hd95": hd95(prediction, reference)}
 
 
-# ---------------------------------------------------------------- Robustness
+# Robustness
 def add_noise(image, std, rng):
     """Gaussian noise (std relative to 0-1)."""
     noisy = image / 255 + rng.normal(0, std, image.shape)
@@ -129,7 +129,7 @@ def change_mask(mask, pixels):
     return morphology.erosion(mask, morphology.disk(-pixels))
 
 
-# ---------------------------------------------------------------- Figures
+# Figures
 def figure_grid(masks, reference, title):
     """Thresholded masks: one row per channel, one column per (sigma, method)."""
     columns = [(s, m) for s in config.SIGMAS for m in config.THRESHOLD_METHODS]
