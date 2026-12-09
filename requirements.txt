@@ -1,6 +1,12 @@
-Python 3.12.2
-
-numpy==2.4.4
-scipy==1.17.1
-scikit-image==0.26.0
-matplotlib==3.10.8
+#Python : 3.10
+#Install with:  python -m pip install -r requirements.txt
+# FFT :
+numpy>=1.26  
+# fill holes, distance transform (HD95), center of mass
+scipy>=1.11 
+# all the figures
+matplotlib>=3.8     
+# image reading, colour spaces, Gaussian filter, Otsu, morphology
+scikit-image>=0.22  
+# K-means
+scikit-learn>=1.3   
