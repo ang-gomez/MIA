@@ -1,9 +1,9 @@
 """
-fft.py - Diagnosis of the development images (run before main.py).
-    1. Contrast -> which channel, how many classes
-    2. Noise    -> which filter (Gaussian or median)
-    3. Blur     -> how much we can filter
-    4. Sizes    -> opening radii
+fft.py - Diagnosis of the development images (run before main.py)
+    1. Contrast --> which channel, how many classes
+    2. Noise --> which filter : Gaussian or median
+    3. Blur --> how much we can filter
+    4. Sizes --> opening radi
 """
 import numpy as np
 import matplotlib.pyplot as plt
@@ -15,7 +15,7 @@ import utils
 
 FOLDER = config.FIGURES_FOLDER / "step0_diagnosis"
 
-
+# 1. contrast(black line) and overlap(purple vs grey)
 def overlap(a, b):
     """Histogram intersection: 0 = separated, 1 = identical."""
     h_a = np.histogram(a, 50, (0, 1))[0] / len(a)
@@ -43,18 +43,20 @@ def contrast(data):
         print(f"   {name:15s} {np.mean(scores[name]):.2f}")
     return min(scores, key=lambda name: np.mean(scores[name]))
 
-
+# 2. noise
+#low frequencies are big smooth things and high frequencies are small details (specks, noise, edges)
 def radial_power(channel):
     """Mean FFT power on rings of equal frequency."""
     power = np.abs(np.fft.fft2(channel)) ** 2
     fy, fx = np.meshgrid(np.fft.fftfreq(channel.shape[0]), np.fft.fftfreq(channel.shape[1]),
                          indexing="ij")
-    frequency = np.sqrt(fx ** 2 + fy ** 2)   # cycles/pixel
+    # cycles/pixel:
+    frequency = np.sqrt(fx ** 2 + fy ** 2)   
     rings = np.linspace(0, 0.5, 51)
     mean_power = [power[(frequency >= r) & (frequency < r + 0.01)].mean() for r in rings[:-1]]
     return rings[:-1], np.array(mean_power)
 
-
+ 
 def noise(data, channel):
     """Noise level (flat tail of the spectrum), noise histogram, impulses, SNR."""
     fig, axes = plt.subplots(1, 2, figsize=(12, 4))
@@ -64,15 +66,15 @@ def noise(data, channel):
         # white noise has a flat spectrum: its level is the power of the high frequencies
         frequencies, power = radial_power(c)
         stds.append(np.sqrt(np.mean(power[frequencies > 0.35]) / c.size))
-        impulses.append(np.mean(np.abs(c - filters.median(c)) > 0.2))   # isolated pixels, > 50 grey levels off
+        # isolated pixels, > 50 grey levels off:
+        impulses.append(np.mean(np.abs(c - filters.median(c)) > 0.2))   
         snrs.append((c[m].mean() - c[~m].mean()) / stds[-1])
-
-        residual = c - filters.gaussian(c, sigma=1)   # image - smoothed image = noise only
+        # image - smoothed image = noise only:
+        residual = c - filters.gaussian(c, sigma=1)   
         axes[0].hist(residual.ravel(), np.linspace(-0.05, 0.05, 101), histtype="step", label=d["name"])
         axes[1].semilogy(frequencies, power)
     axes[0].set(title="Noise (image - smoothed image): bell = Gaussian", xlabel="value")
     axes[0].legend(fontsize=5)
-    axes[1].axvline(1 / 8, color="red", ls="--", label="JPG 8x8 blocks")
     axes[1].axvspan(0.35, 0.5, color="grey", alpha=0.2, label="flat tail = noise level")
     axes[1].set(title="Spectrum", xlabel="frequency (cycles/pixel)")
     axes[1].legend(fontsize=7)
@@ -87,12 +89,13 @@ def noise(data, channel):
     else:
         print("   -> impulse noise present: a median filter should be tested")
 
-
+# 3. blur : how wide is the nucleus edge to know how much blur we have
 def edge_width(profile, edge):
     """10-90% rise distance of an edge (pixels)."""
     segment = profile[max(edge - 15, 0):edge + 15]
     if segment[0] > segment[-1]:
-        segment = segment[::-1]   # falling edge
+        # falling edge:
+        segment = segment[::-1]   
     low, high = segment.min(), segment.max()
     return np.argmax(segment >= low + 0.9 * (high - low)) - np.argmax(segment >= low + 0.1 * (high - low))
 
@@ -117,13 +120,13 @@ def blur(data, channel):
     fig.suptitle("3. Blur: profile through the nucleus (green = manual edges)")
     utils.save_figure(fig, FOLDER, "3_blur")
 
-    # a step blurred by a Gaussian of std s has a 10-90% width of 2.56 s
+    # a step blurred by a gaussian of std s has a 10-90% width of 2.56 s
     blur_sigma = np.mean(widths) / 2.56
     print(f"3. Blur: edge = {np.mean(widths):.1f} px (= Gaussian blur of sigma {blur_sigma:.1f})")
     for sigma in config.SIGMAS[1:]:
         print(f"   + filter sigma={sigma} -> edge = {2.56 * np.hypot(blur_sigma, sigma):.1f} px")
 
-
+# 4. sizes
 def sizes(data, channel):
     """Granulometry: area left after openings of growing radius."""
     radii = range(11)
@@ -147,12 +150,17 @@ def sizes(data, channel):
     for r in config.OPENING_RADII:
         print(f"   r={r}: {min(area[r] for area in manual_left):.1f} %")
 
-
+#Results of the diagnosis:
 data = utils.load_data("development")
 for d in data:
     d["channels"] = utils.extract_channels(d["image"])
+#histograms:
 best = contrast(data)
 print(f"   -> best channel: {best}\n")
-noise(data, "green_inverted")   # linear channel: same scale as the noise added in main.py step 8
+#linear channel: same scale as the noise added in main.py step 8
+#2:
+noise(data, "green_inverted")   
+#3:
 blur(data, best)
+#4:
 sizes(data, best)

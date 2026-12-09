@@ -29,7 +29,7 @@ THRESHOLD_METHODS = ["otsu", "multi_otsu", "kmeans"]   # 3 classes: background /
 SIGMAS = [0, 1, 2]
 
 # 4. Sizes: radii that remove the specks without breaking the nucleus
-OPENING_RADII = [1, 2, 3]
+OPENING_RADII = [1, 2, 3, 4, 5, 6]
 KEEP_OBJECT_MIN_FRACTION = 0.2   # keep neutrophil lobes >= 20% of the biggest object
 
 # Robustness (test images)
